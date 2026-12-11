@@ -12,7 +12,7 @@ web app, and give the user a link that works on their phone.**
 GOAL: A running web app (mobile-friendly) at a public https link, protected by a password.
 REPO: https://github.com/TMoiseyenko06/funny   (branch: claude/wonderful-ride-9lcvkr, or main once merged)
 
-1. Rent:   1x RTX 4090 (or 3090), 40 GB disk, CUDA >= 12.4, image nvidia/cuda:12.4.1-runtime-ubuntu22.04, SSH
+1. Rent:   1x RTX 3090, 40 GB disk, CUDA >= 12.4, image nvidia/cuda:12.4.1-runtime-ubuntu22.04, SSH
 2. SSH in, then:
      git clone -b claude/wonderful-ride-9lcvkr https://github.com/TMoiseyenko06/funny.git
      cd funny
@@ -31,7 +31,7 @@ The rest of this guide explains every step and what to do if something goes wron
 
 | Item | Recommended | Minimum | Why |
 |---|---|---|---|
-| **GPU** | **1× RTX 4090 (24 GB)** | Any NVIDIA card with ≥ 8 GB VRAM (RTX 3060 12 GB, 3080, 3090, A4000, A5000, L4…) | The models use ~3–5 GB VRAM. A faster GPU just means faster videos. |
+| **GPU** | **1× RTX 3090 (24 GB)** | Any NVIDIA card with ≥ 8 GB VRAM (RTX 3060 12 GB, 3080, 4090, A4000, A5000, L4…) | The models use ~3–5 GB VRAM. A 3090 is the best value; a 4090 is faster but costs about twice as much. |
 | **Number of GPUs** | 1 | 1 | The app uses one GPU. Extra GPUs are wasted money. |
 | **Disk (container storage)** | **40 GB** | 30 GB | Python + CUDA libraries ≈ 4 GB, AI models ≈ 1.6 GB, plus your uploaded and output videos. You **cannot grow disk later** on vast.ai, so don't go too small. |
 | **CUDA version (filter)** | **≥ 12.4** | 12.0 | Needed by the GPU build of ONNX Runtime. The setup script detects the driver and picks the right build (CUDA 12 or CUDA 13). |
@@ -51,8 +51,8 @@ The rest of this guide explains every step and what to do if something goes wron
 
 These are estimates; most of the time goes on the face enhancer. Set *Face enhancer = Off* for about twice the speed.
 
-**Cost:** an RTX 4090 is usually about $0.30–0.60/hour and a 3090 about $0.15–0.35/hour, plus a few cents/day for storage.
-Setup plus a few test videos fits easily in **$2–5**. **Destroy the instance when finished** (stopped instances still pay for storage).
+**Cost:** an RTX 3090 is usually about $0.15–0.35/hour (a 4090 is about $0.30–0.60/hour), plus a few cents/day for storage.
+Setup plus a few test videos fits easily in **$1–3**. **Destroy the instance when finished** (stopped instances still pay for storage).
 
 ---
 
@@ -66,7 +66,7 @@ Setup plus a few test videos fits easily in **$2–5**. **Destroy the instance w
    - Launch type: **SSH** (Jupyter also works – you get a terminal in the browser).
    - (Optional, for Option 2 in §5) add `-p 7860:7860` to **Docker options** to open the web-app port.
 3. Set **Disk space** to **40 GB** (slider in the left panel) **before** renting.
-4. Filters: GPU = **RTX 4090** (or 3090), **#GPUs = 1**, **CUDA ≥ 12.4**, reliability ≥ 98 %, sort by price.
+4. Filters: GPU = **RTX 3090**, **#GPUs = 1**, **CUDA ≥ 12.4**, reliability ≥ 98 %, sort by price.
 5. Click **RENT** on a cheap, reliable offer. Wait until the instance shows **Running**.
 6. Click the **terminal / SSH** button on the instance to get the SSH command (looks like
    `ssh -p 41234 root@123.45.67.89 -L 8080:localhost:8080`) or open the Jupyter terminal.
@@ -77,8 +77,8 @@ Setup plus a few test videos fits easily in **$2–5**. **Destroy the instance w
 pip install vastai
 vastai set api-key <API_KEY_FROM_https://cloud.vast.ai/account>
 
-# find offers: 1x RTX 4090, >=40 GB disk, CUDA >= 12.4, reliable, fast internet; cheapest first
-vastai search offers 'gpu_name=RTX_4090 num_gpus=1 disk_space>=40 cuda_vers>=12.4 reliability>0.98 inet_down>200 rentable=true' -o 'dph'
+# find offers: 1x RTX 3090, >=40 GB disk, CUDA >= 12.4, reliable, fast internet; cheapest first
+vastai search offers 'gpu_name=RTX_3090 num_gpus=1 disk_space>=40 cuda_vers>=12.4 reliability>0.98 inet_down>200 rentable=true' -o 'dph'
 
 # rent one (use an ID from the first column)
 vastai create instance <OFFER_ID> \
@@ -92,7 +92,7 @@ vastai ssh-url <INSTANCE_ID>   # gives ssh://root@IP:PORT
 
 (An SSH key must be added in the vast.ai account → Keys page, or with `vastai create ssh-key`, before SSH works.)
 
-If no RTX 4090 offers show up, use `gpu_name=RTX_3090`, or remove `gpu_name` and add `gpu_ram>=10`.
+If no RTX 3090 offers show up, use `gpu_name=RTX_4090` or `gpu_name=RTX_3090_Ti`, or remove `gpu_name` and add `gpu_ram>=10`.
 
 ---
 
