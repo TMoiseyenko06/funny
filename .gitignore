@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+models/
+outputs/
+people/
+*.part
+*.tmp.mp4
+.gradio/
+cloudflared
+cloudflared.log

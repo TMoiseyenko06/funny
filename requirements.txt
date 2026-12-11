@@ -1,0 +1,9 @@
+# onnxruntime-gpu is installed by setup_vast.sh (version picked to match the GPU driver).
+# For a CPU-only test machine:  pip install onnxruntime
+numpy>=1.26
+opencv-python-headless>=4.9
+onnx>=1.16
+pillow>=10
+pillow-heif>=0.16
+gradio>=6.0,<7
+tqdm
