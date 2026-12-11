@@ -13,13 +13,17 @@ GOAL: A running web app (mobile-friendly) at a public https link, protected by a
 REPO: https://github.com/TMoiseyenko06/funny   (branch: claude/wonderful-ride-9lcvkr, or main once merged)
 
 1. Rent:   1x RTX 3090, 40 GB disk, CUDA >= 12.4, image nvidia/cuda:12.4.1-runtime-ubuntu22.04, SSH
+           Docker options / ports:  -p 7860:7860     <-- MUST be set BEFORE creating the instance.
+           vast.ai only forwards the ports you list at creation; you CANNOT add a port later
+           (you would have to destroy the instance and rent a new one).
 2. SSH in, then:
      git clone -b claude/wonderful-ride-9lcvkr https://github.com/TMoiseyenko06/funny.git
      cd funny
      bash setup_vast.sh          # ~5-10 min; must end with "OK: GPU is working."
      APP_PASSWORD='<pick one>' nohup bash start.sh > app.log 2>&1 &
      sleep 60; grep -E "gradio.live|LOGIN" app.log
-3. Give the user the https://....gradio.live link + the password.
+3. Give the user the https://....gradio.live link + the password
+   (backup: the direct link http://<PUBLIC_IP>:<EXTERNAL_PORT_FOR_7860>, see section 2.1).
 DONE WHEN: check_gpu.py prints "OK: GPU is working." AND the link opens the "AI Face Swap" page on a phone.
 ```
 
@@ -64,12 +68,16 @@ Setup plus a few test videos fits easily in **$1–3**. **Destroy the instance w
 2. Go to **Templates** and choose a plain CUDA/Ubuntu template, e.g. **"NVIDIA CUDA"** (vastai/base-image) or
    edit any template to use the image **`nvidia/cuda:12.4.1-runtime-ubuntu22.04`**.
    - Launch type: **SSH** (Jupyter also works – you get a terminal in the browser).
-   - (Optional, for Option 2 in §5) add `-p 7860:7860` to **Docker options** to open the web-app port.
+   - **Required:** in the template editor, put `-p 7860:7860` in **Docker options** (or add `7860` in the
+     **Ports** field if your template editor has one). **Save the template before renting.** See §2.1 for why.
 3. Set **Disk space** to **40 GB** (slider in the left panel) **before** renting.
 4. Filters: GPU = **RTX 3090**, **#GPUs = 1**, **CUDA ≥ 12.4**, reliability ≥ 98 %, sort by price.
-5. Click **RENT** on a cheap, reliable offer. Wait until the instance shows **Running**.
+   Pick an offer whose host has open ports (the offer card shows the number of ports; avoid hosts with 0 or very few).
+5. **Before clicking RENT, double-check that the template you're using has `-p 7860:7860`.** Then click **RENT** on a cheap, reliable offer. on a cheap, reliable offer. Wait until the instance shows **Running**.
 6. Click the **terminal / SSH** button on the instance to get the SSH command (looks like
    `ssh -p 41234 root@123.45.67.89 -L 8080:localhost:8080`) or open the Jupyter terminal.
+7. Click the instance's **IP / port info** button and check that you see a line like
+   `123.45.67.89:41567 -> 7860/tcp`. If 7860 isn't listed, the port wasn't opened: see §2.1.
 
 ### Option B – vast.ai command line (for an agent)
 
@@ -77,10 +85,12 @@ Setup plus a few test videos fits easily in **$1–3**. **Destroy the instance w
 pip install vastai
 vastai set api-key <API_KEY_FROM_https://cloud.vast.ai/account>
 
-# find offers: 1x RTX 3090, >=40 GB disk, CUDA >= 12.4, reliable, fast internet; cheapest first
-vastai search offers 'gpu_name=RTX_3090 num_gpus=1 disk_space>=40 cuda_vers>=12.4 reliability>0.98 inet_down>200 rentable=true' -o 'dph'
+# find offers: 1x RTX 3090, >=40 GB disk, CUDA >= 12.4, reliable, fast internet, host has open ports; cheapest first
+vastai search offers 'gpu_name=RTX_3090 num_gpus=1 disk_space>=40 cuda_vers>=12.4 reliability>0.98 inet_down>200 direct_port_count>=2 rentable=true' -o 'dph'
 
-# rent one (use an ID from the first column)
+# rent one (use an ID from the first column).
+# The '-p 7860:7860' inside --env is what opens the web-app port. It MUST be in this command:
+# ports cannot be added to an instance after it is created.
 vastai create instance <OFFER_ID> \
   --image nvidia/cuda:12.4.1-runtime-ubuntu22.04 \
   --disk 40 --ssh --direct \
@@ -88,11 +98,36 @@ vastai create instance <OFFER_ID> \
 
 vastai show instances          # wait until status = running
 vastai ssh-url <INSTANCE_ID>   # gives ssh://root@IP:PORT
+vastai show instance <INSTANCE_ID> --raw | grep -A3 '7860/tcp'   # shows the EXTERNAL port mapped to 7860
 ```
 
 (An SSH key must be added in the vast.ai account → Keys page, or with `vastai create ssh-key`, before SSH works.)
 
 If no RTX 3090 offers show up, use `gpu_name=RTX_4090` or `gpu_name=RTX_3090_Ti`, or remove `gpu_name` and add `gpu_ram>=10`.
+
+### 2.1 ⚠️ Ports: set them BEFORE you create the instance
+
+vast.ai machines sit behind the host's router. **An instance only has the ports you asked for when you created it**,
+and each one is forwarded to a *different, random* external port. For example, the app listens on port `7860` inside
+the machine, and from the internet it might be reachable at `123.45.67.89:41567`.
+
+- **You can only choose ports when creating the instance.** There is no way to add or change a port on a running
+  (or stopped) instance. If you forget, the only fix is to **destroy it and rent a new one** with the port set
+  (and run the setup again).
+- This app needs **port 7860**: put **`-p 7860:7860`** in the template's *Docker options* (website) or in
+  `--env '-p 7860:7860'` (CLI) **before** you click RENT / run `create instance`.
+- The SSH port is added automatically; you don't need to list it.
+- Each host only has a limited number of open ports. Pick offers that have open ports
+  (CLI filter `direct_port_count>=2`).
+- **Finding the external port** once the instance is running:
+  - Website: the instance's **IP / port info** button shows `PUBLIC_IP:EXTERNAL_PORT -> 7860/tcp`.
+  - Inside the machine: `echo "http://$PUBLIC_IPADDR:$VAST_TCP_PORT_7860"`. vast.ai usually sets these
+    variables, and `start.sh` prints this link automatically when they exist.
+  - CLI: `vastai show instance <INSTANCE_ID> --raw | grep -A3 '7860/tcp'`.
+- The direct link is plain **http** (not https). Uploading from the camera roll works fine, but phone browsers
+  block the *webcam* button on http pages. The **gradio.live** and **Cloudflare** links (§4, §5) are https, and
+  **they work even without any open port**, so if the port was forgotten you can still use those instead of
+  re-renting.
 
 ---
 
@@ -130,17 +165,19 @@ bash setup_vast.sh
 ```bash
 APP_PASSWORD='choose-a-password' nohup bash start.sh > app.log 2>&1 &
 sleep 60
-grep -E "gradio.live|LOGIN|Running on" app.log
+grep -E "gradio.live|LOGIN|DIRECT LINK|Running on" app.log
 ```
 
 You'll see something like:
 
 ```
+=====  DIRECT LINK (port 7860): http://123.45.67.89:41567  =====
   LOGIN  ->  username: anything   password: choose-a-password
 * Running on public URL: https://abcd1234efgh.gradio.live
 ```
 
-Open the **https://…gradio.live** link on a phone or laptop, type any username plus the password, and it's ready.
+Open the **https://…gradio.live** link (or the direct link) on a phone or laptop, type any username plus the
+password, and it's ready. If there's no DIRECT LINK line, find the external port as described in §2.1.
 
 - It keeps running after you close SSH because of `nohup … &`.
 - To stop it: `pkill -f app.py`
@@ -154,10 +191,10 @@ Open the **https://…gradio.live** link on a phone or laptop, type any username
 1. **Cloudflare tunnel** (also https, works on phones anywhere):
    `TUNNEL=cloudflare APP_PASSWORD='pw' nohup bash start.sh > app.log 2>&1 &` then
    `grep PUBLIC app.log` → `https://something.trycloudflare.com`
-2. **Direct port** (needs `-p 7860:7860` set when renting):
+2. **Direct port only** (only works if `-p 7860:7860` was set **when the instance was created**, see §2.1):
    `TUNNEL=none APP_PASSWORD='pw' nohup bash start.sh > app.log 2>&1 &`.
-   In the vast.ai console, click the instance's **IP/port** button to see which public port maps to 7860, then open
-   `http://<PUBLIC_IP>:<MAPPED_PORT>`.
+   Open `http://<PUBLIC_IP>:<EXTERNAL_PORT>`, where the external port is the one mapped to `7860/tcp` in the
+   instance's **IP / port info** (it is **not** 7860 itself).
 3. **SSH tunnel** (laptop only): `ssh -p <PORT> root@<IP> -L 7860:localhost:7860`, then open <http://localhost:7860>.
 
 ---
@@ -210,7 +247,13 @@ nvidia-smi                                   # shows the GPU
 ls -la models/                               # 5 .onnx files: inswapper_128, gfpgan_1.4, codeformer, det_10g, w600k_r50
 pgrep -f app.py && grep -E "gradio.live|trycloudflare|LOGIN" app.log
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:7860/   # 200 (the login page)
+echo "http://$PUBLIC_IPADDR:$VAST_TCP_PORT_7860"   # direct link; if the variables are empty, check
+                                                  # the instance's IP / port info for "-> 7860/tcp"
 ```
+
+Also open the direct link from **outside** the machine (on a phone or another computer). If it doesn't load and
+7860 isn't in the instance's port list, the port wasn't opened at creation. Either use the gradio.live/Cloudflare
+link, or destroy the instance and rent a new one with `-p 7860:7860` (§2.1).
 
 Optional end-to-end test with the CLI (makes a 3-second test clip, swaps every face and checks the output):
 
@@ -234,6 +277,8 @@ Then send the user: **the link, the password, and a reminder to destroy the inst
 | `check_gpu.py` says FAIL / app says "Running on CPU" | Run `nvidia-smi`. If it fails, the instance has no working GPU: destroy it and rent another. If it shows `CUDA Version: 12.x`, reinstall: `uv pip install --python .venv/bin/python --reinstall 'onnxruntime-gpu[cuda,cudnn]==1.26.0'`. With 11.x (old driver), rent a machine with CUDA ≥ 12.4. |
 | `libcudnn` / `libcublas` not found | `uv pip install --python .venv/bin/python nvidia-cudnn-cu12 nvidia-cublas-cu12` (CUDA 12 driver), then restart the app. |
 | No `gradio.live` link appears / "could not create share link" | Use `TUNNEL=cloudflare` or the direct port (§5). |
+| Direct link `http://IP:PORT` doesn't load | Make sure you're using the **external** port mapped to 7860 (IP / port info), not 7860 itself. If 7860 isn't in the list at all, the port wasn't set at creation, and **ports can't be added later**: use the gradio.live / Cloudflare link (no port needed), or destroy the instance and rent again with `-p 7860:7860`. |
+| Webcam button doesn't work on the phone | Browsers only allow the camera on https pages. Use the gradio.live or Cloudflare link, or just upload a photo. |
 | "No face found in the photo" | Use a clearer, front-facing photo where the face is not tiny. |
 | Selected person isn't swapped in some frames | Lower **Match strictness** (e.g. 0.25). |
 | Other people get swapped too | Raise **Match strictness** (e.g. 0.45). |

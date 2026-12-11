@@ -8,6 +8,9 @@ against jitter, and the original audio is kept. It runs on a vast.ai GPU, and th
 
 ## Quick start (on a Linux machine with an NVIDIA GPU)
 
+> **vast.ai:** when renting, put `-p 7860:7860` in the template's Docker options **before** creating the instance.
+> Ports can't be added to an instance later. Details are in [SETUP_GUIDE.md](SETUP_GUIDE.md) §2.1.
+
 ```bash
 git clone -b claude/wonderful-ride-9lcvkr https://github.com/TMoiseyenko06/funny.git
 cd funny

@@ -26,4 +26,15 @@ elif [ "$TUNNEL" = "none" ]; then
   ARGS+=(--no-share)
 fi
 
+# vast.ai sets these when the port was opened at instance creation (-p 7860:7860)
+EXT_PORT_VAR="VAST_TCP_PORT_${PORT}"
+if [ -n "${PUBLIC_IPADDR:-}" ] && [ -n "${!EXT_PORT_VAR:-}" ]; then
+  echo
+  echo "=====  DIRECT LINK (port $PORT): http://${PUBLIC_IPADDR}:${!EXT_PORT_VAR}  ====="
+  echo
+elif [ -n "${PUBLIC_IPADDR:-}" ]; then
+  echo "NOTE: port $PORT does not seem to be forwarded on this vast.ai instance (no VAST_TCP_PORT_$PORT)."
+  echo "      Ports can only be added when the instance is created. Use the public tunnel link instead."
+fi
+
 exec .venv/bin/python app.py "${ARGS[@]}"
